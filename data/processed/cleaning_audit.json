@@ -1,0 +1,18 @@
+{
+  "raw_rows": 340249,
+  "utc_raw": 102224,
+  "city_corrections": 102359,
+  "duplicates_removed": 3702,
+  "unique_transactions": 336547,
+  "tests_removed": 900,
+  "cancellations_excluded": 8661,
+  "refund_rows": 10005,
+  "refunds_after_window": 36,
+  "delivered": 316981,
+  "post_launch": 173726,
+  "night_since_launch": 29343,
+  "day_since_launch": 144383,
+  "gmv": 179631206.2,
+  "refunds": 3374553.45,
+  "net_gmv": 176256652.75
+}
