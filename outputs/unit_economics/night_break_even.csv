@@ -1,0 +1,6 @@
+city,orders,store_cost,variable_cm_per_order,total_cm,cm_per_order,store_nights,actual_per_store_night,required_orders,required_per_store_night,extra_orders,volume_change_pct
+All cities,29343,2060800.00,48.71,-631513.43,-21.52,896,32.75,42308,47.22,12965,44.18
+Bengaluru,10070,515200.00,49.39,-17815.72,-1.77,224,44.96,10431,46.57,361,3.58
+Gurugram,5239,515200.00,47.68,-265379.95,-50.65,224,23.39,10805,48.24,5566,106.24
+Hyderabad,5061,515200.00,49.65,-263896.17,-52.14,224,22.59,10376,46.32,5315,105.02
+Mumbai,8973,515200.00,48.01,-84421.58,-9.41,224,40.06,10732,47.91,1759,19.60
