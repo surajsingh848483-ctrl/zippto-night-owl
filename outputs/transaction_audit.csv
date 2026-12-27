@@ -1,0 +1,7 @@
+Stage,Remaining_Rows,Rows_Removed
+Raw transactions,340249,0
+After duplicate removal,336547,3702
+After test order removal,335647,900
+After cancellation removal,326986,8661
+Delivered orders after separating refunds,316981,10005
+After refund integration,316981,0
