@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 272" width="860" height="272"><rect width="860" height="272" rx="14" fill="#112a40"/><g font-family="Arial,sans-serif" fill="white" font-size="18"><text x="30" y="40" font-weight="bold" font-size="23">Night contribution per delivery</text><text x="830" y="40" text-anchor="end" fill="#a6dfdb">28 Sep – 22 Nov 2026</text><path d="M700 64V244" stroke="#abc6d1"/>
+<text x="30" y="90">Bengaluru</text><rect x="683.3696331360476" y="75" width="16.630366863952418" height="18" rx="3" fill="#ffac89"/><text x="830" y="90" text-anchor="end">−₹1.77</text>
+<text x="30" y="133">Mumbai</text><rect x="611.5610322478545" y="118" width="88.43896775214543" height="18" rx="3" fill="#ffac89"/><text x="830" y="133" text-anchor="end">−₹9.41</text>
+<text x="30" y="176">Gurugram</text><rect x="223.8458585760634" y="161" width="476.1541414239366" height="18" rx="3" fill="#ffac89"/><text x="830" y="176" text-anchor="end">−₹50.65</text>
+<text x="30" y="219">Hyderabad</text><rect x="209.8549615965224" y="204" width="490.1450384034776" height="18" rx="3" fill="#ffac89"/><text x="830" y="219" text-anchor="end">−₹52.14</text>
+</g></svg>
