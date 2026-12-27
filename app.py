@@ -104,8 +104,15 @@ def download(table, name):
 
 
 def reset():
-    for key in ["city", "band", "weeks", "group", "store", "hour"]:
-        st.session_state.pop(key, None)
+    # Set explicit values so the browser also receives the reset on rerun.
+    st.session_state.update({
+        "city": "All cities",
+        "band": "Night",
+        "weeks": (1, 8),
+        "group": "All users",
+        "store": "All stores",
+        "hour": "All hours",
+    })
 
 
 def week_name(i):
