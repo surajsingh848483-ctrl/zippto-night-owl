@@ -1,0 +1,8 @@
+Validation_Check,Affected_Rows,Status
+Zero or negative delivered GMV,0,PASS
+Negative discount,0,PASS
+Discount exceeding GMV,0,PASS
+Negative delivery fee,0,PASS
+Refund exceeding GMV,0,PASS
+Negative net GMV,0,PASS
+Missing financial values,0,PASS

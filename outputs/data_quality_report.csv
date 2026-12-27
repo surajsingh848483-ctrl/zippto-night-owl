@@ -1,0 +1,25 @@
+Data_Quality_Issue,Affected_Records,Treatment,Status
+Missing promo codes,280899,Preserve missing codes and use recorded discounts,Retained
+Missing delivery durations,18921,Exclude cancelled and refund rows from delivery KPIs,Expected missingness
+Exact duplicate rows,1133,Included within order ID deduplication,Resolved
+Duplicate transaction IDs,3702,Standardize fields and retain one transaction per ID,Resolved
+Conflicting normalized order IDs,0,Investigate conflicting business values,PASS
+Inconsistent city names,102359,Standardize city using store master,Resolved
+UTC timestamps,102224,Convert UTC timestamps into IST,Resolved
+Incorrect day/night classification,17710,Recalculate hour bands using IST,Resolved
+Launch-date classification changes,201,Apply launch filter after IST conversion,Resolved
+Raw refund transactions,10128,Separate financial adjustments from order counts,Processed
+Duplicate refund transactions,123,Remove duplicate refund IDs,Resolved
+Unique refund transactions,10005,Attach aggregated refunds to original delivered orders,Processed
+Raw test transactions,917,Identify transactions using is_test flag,Identified
+Unique test transactions,900,Exclude after duplicate removal,Excluded
+Raw cancelled transactions,8793,Identify cancelled order status,Identified
+Genuine unique cancelled transactions,8661,Exclude from delivered order analysis,Excluded
+Orphan refund records,0,Validate original delivered order references,PASS
+Unmatched raw customer records,917,Remove test transactions,Resolved
+Unmatched raw experiment records,917,Remove test transactions,Resolved
+Unmatched raw store records,0,Validate store references,PASS
+Unmatched raw rider records,0,Validate rider references,PASS
+Statistical GMV outliers,10777,Retain plausible high-value purchases,Retained
+Invalid delivery durations,0,Investigate missing or non-positive durations,PASS
+Invalid promised durations,0,Investigate missing or non-positive promises,PASS
