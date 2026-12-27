@@ -6,3 +6,10 @@ data/*.zip
 .ipynb_checkpoints/
 .env
 .streamlit/secrets.toml
+# Processed datasets
+data/processed/*.parquet
+data/processed/*.duckdb
+data/processed/*.duckdb.wal
+
+# Keep cleaning audit report
+!data/processed/cleaning_audit.json
