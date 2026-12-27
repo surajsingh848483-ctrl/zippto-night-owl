@@ -5,6 +5,8 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 ASSETS = ROOT / "dashboard" / "data"
 DATA = ASSETS / "launch.parquet"
 EXPERIMENT = ROOT / "outputs" / "experiment"
@@ -58,9 +60,9 @@ st.set_page_config(page_title="Zippto | Night Owl", page_icon="🌙", layout="wi
 TEAL, NAVY, RED = "#00877B", "#4855A5", "#C05034"
 BANDS = {"Day": TEAL, "Night": NAVY}
 st.markdown("""<style>
-.block-container{padding-top:2.6rem;padding-bottom:2rem}
+.block-container{padding-top:3.6rem;padding-bottom:2rem}
 h1,h2,h3{letter-spacing:-.035em}
-[data-testid="stMetricValue"]{font-size:clamp(1.15rem,1.9vw,1.95rem);font-weight:650}
+[data-testid="stMetricValue"]{font-size:clamp(1.15rem,1.75vw,1.95rem);font-weight:650}
 [data-testid="stMetricLabel"]{font-size:0.9rem}
 [data-testid="stSidebar"] .block-container{padding-top:1rem}
 </style>""", unsafe_allow_html=True)
@@ -97,7 +99,7 @@ def breakdown(x, keys):
 
 
 def download(table, name):
-    st.download_button("Download table · CSV", table.to_csv(index=False, float_format="%.4f").encode("utf-8-sig"),
+    st.download_button("Download " + name.replace("_"," ") + " · CSV", table.to_csv(index=False, float_format="%.4f").encode("utf-8-sig"),
                        file_name=name+".csv", mime="text/csv", key=name)
 
 
@@ -145,18 +147,171 @@ def experiment():
     download(effects,"experiment_effects")
 
 
-# 4. Sidebar navigation, linked filters and drill-down.
-st.sidebar.title("Zippto  /  Night Owl")
-st.sidebar.caption("28 SEP – 22 NOV 2026  ·  IST")
-page = st.sidebar.radio("View", ["Overview", "Unit economics", "Store drill-down", "Experiment"], key="page")
-if page == "Experiment":
-    experiment()
+# 4. Use the published study populations rather than filtering out non-buyers.
+def read_output(folder, name):
+    path = ROOT / "outputs" / folder / (name+".csv")
+    if not path.exists():
+        st.error(f"Missing {path.relative_to(ROOT)}. Rebuild the earlier phase and include its CSV in the repository.")
+        st.stop()
+    return pd.read_csv(path)
+
+
+def kpis(items):
+    for col,(name,value) in zip(st.columns(len(items)),items):
+        col.metric(name,value,border=True)
+
+
+def rupees(v):
+    return ("−" if v<0 else "") + f"₹{abs(v):,.2f}"
+
+
+def behaviour():
+    st.caption("CUSTOMER BEHAVIOUR   /   EIGHT WEEKS BEFORE AND AFTER LAUNCH")
+    st.title("Do night buyers order more during the day?")
+    table = read_output("customer_behaviour","comparisons")
+    cities = read_output("customer_behaviour","cities")
+    selected = st.selectbox("Customer city",["All cities",*cities.comparison],key="cohort_city")
+    r = (table if selected=="All cities" else cities[cities.comparison.eq(selected)]).iloc[0]
+    kpis([("Night buyers · day orders/user",f"{r.night_mean:.4f}"),
+          ("Other users · day orders/user",f"{r.other_mean:.4f}"),
+          ("Difference",f"{r.difference:+.4f}"),("p-value",f"{r.p_value:.4f}")])
+    st.write(f"**{int(r.night_users):,} night buyers** and **{int(r.other_users):,} other customers** in this selection. "
+             f"The 95% interval for the difference is {r.ci_low:+.4f} to {r.ci_high:+.4f} daytime orders per person.")
+    st.caption("Night buyers placed at least one night order during the launch period. Customers with zero day orders are included.")
+    with st.container(border=True):
+        st.subheader("Daytime order gap by city")
+        st.caption("Night buyers minus other customers · 95% intervals · all cities for context")
+        fig=go.Figure()
+        for row in cities.itertuples():
+            fig.add_scatter(x=[row.difference],y=[row.comparison],mode="markers",
+                marker=dict(size=12,color=TEAL if selected in ("All cities",row.comparison) else "#9CA9B9"),
+                error_x=dict(type="data",array=[row.ci_high-row.difference],color=NAVY,thickness=2),
+                hovertemplate="%{y} · %{x:+.4f} orders<extra></extra>",showlegend=False)
+        fig.add_vline(x=0,line_dash="dot",line_color="#77869C")
+        fig.update_xaxes(title="Difference in daytime orders per customer")
+        plot(fig,245)
+    st.info("Every city interval crosses zero. The study found no clear daytime increase. Customers chose when to buy, so this comparison cannot establish causality.")
+    st.subheader("Before and after launch · all cities")
+    st.caption("The final comparison groups customers by night activity in weeks 1–4 and measures day orders in weeks 5–8. These checks are exploratory.")
+    st.dataframe(table.rename(columns=lambda s:s.replace("_"," ").title()).round(4),hide_index=True,width="stretch")
+    download(cities,"city_cohorts")
+    download(table,"cohort_checks")
+
+
+def forecasting():
+    st.caption("DEMAND FORECAST   /   23 NOV – 20 DEC 2026   •   IST")
+    st.title("Four weeks of night demand")
+    summary=read_output("forecasting","four_week_summary")
+    city=st.selectbox("Forecast area",["All cities",*sorted(set(summary.city)-{"All cities"})],key="forecast_city")
+    r=summary[summary.city.eq(city)].iloc[0]
+    freq=st.radio("Time interval",["Weekly","Daily"],horizontal=True,key="forecast_interval")
+    daily=freq=="Daily"
+    h=read_output("forecasting","daily_history" if daily else "weekly_history").set_index("date")
+    f=read_output("forecasting","daily_forecast" if daily else "weekly_forecast")
+    if city!="All cities":
+        f=f[f.city.eq(city)]
+    observed=h.sum(axis=1) if city=="All cities" else h[city]
+    future=f.groupby("date" if daily else "week_start").orders.sum()
+    if future.sum()!=r.forecast_orders:
+        st.error("Forecast totals disagree. Rebuild the Phase 11 reports together.")
+        return
+    kpis([("28-day forecast",f"{r.forecast_orders:,.0f}"),("Projected contribution",rupees(r.projected_cm)),
+          ("Break-even orders",f"{r.break_even_orders:,.0f}"),("Extra orders needed",f"{r.additional_orders:,.0f}")])
+    with st.container(border=True):
+        st.subheader(f"{city} · night deliveries")
+        fig=go.Figure()
+        for name,values,color,style in [("Observed",observed,NAVY,"solid"),("Projected",future,TEAL,"dash")]:
+            fig.add_scatter(x=pd.to_datetime(values.index),y=values.values,mode="lines+markers",name=name,
+                line=dict(color=color,width=3,dash=style),marker_size=4 if daily else 8,
+                hovertemplate="%{x|%d %b} · %{y:,} orders<extra>%{fullData.name}</extra>")
+        fig.add_vrect(x0="2026-11-23",x1="2026-12-20",line_width=0,fillcolor=TEAL,opacity=.07)
+        fig.update_xaxes(tickformat="%d %b",tick0="2026-09-28",dtick=604800000)
+        fig.update_yaxes(rangemode="tozero",title="Orders")
+        plot(fig,295)
+        st.caption("Daily volumes use recent weekday shares." if daily else "Dates mark the start of each week. The selected model repeats the latest observed weekly volume.")
+    st.write(f"**Planning range for 28 nights: {r.scenario_p10:,.0f}–{r.scenario_p90:,.0f} orders.** "
+             "The simulation gives planning scenarios. Their coverage is unverified. Pricing and store coverage are held constant.")
+    with st.expander("Model comparison and assumptions"):
+        st.dataframe(read_output("forecasting","model_comparison").round(3),hide_index=True,width="stretch")
+        st.write("Phase 11 used expanding training windows to compare city-level errors. The last week was reserved for validation. Only eight weeks of delivery history are available.")
+        st.write("Projected contribution uses the city-level contribution before store costs and a fixed bill of ₹2,300 per enabled store-night.")
+    a,b=st.columns(2)
+    with a:
+        download(f,"selected_"+freq.lower()+"_forecast")
+    with b:
+        download(summary,"network_forecast")
+
+
+def cfo():
+    st.caption("CFO INSIGHTS   /   ALL FOUR CITIES   •   EIGHT LAUNCH WEEKS")
+    st.title("Restore the ₹25 fee and pause expansion")
+    st.write("Keep paid night service in Bengaluru and Mumbai. Test whether fewer stores can cover Gurugram and Hyderabad before changing the network.")
+    orders=load(DATA.stat().st_mtime_ns)
+    night=orders[orders.hour_band.eq("Night")]
+    effects=read_output("experiment","effects").set_index("metric")
+    cm=effects.loc["Night CM before store / user (INR)","difference"]
+    lift=effects.loc["Night orders / assigned user","lift_pct"]
+    kpis([("Night contribution",rupees(night.contribution_margin.sum())),("Night order lift",f"{lift:+.4f}%"),
+          ("Before-store change / user",rupees(cm))])
+    summary=night.groupby("city").agg(Orders=("buyer","size"),Total=("contribution_margin","sum"),Margin=("contribution_margin","mean")).sort_values("Margin")
+    share=100*summary.loc[["Hyderabad","Gurugram"],"Total"].sum()/summary.Total.sum()
+    a,b=st.columns([1.1,1])
+    with a.container(border=True):
+        st.subheader("Night contribution per order")
+        fig=go.Figure(go.Bar(y=summary.index,x=summary.Margin,orientation="h",marker_color=[RED,RED,NAVY,NAVY],
+                        text=[rupees(v) for v in summary.Margin],textposition="outside",cliponaxis=False))
+        fig.update_xaxes(range=[-68,0],title="INR per order")
+        plot(fig,255)
+    with b.container(border=True):
+        st.subheader("Four-week review")
+        st.write(f"**{share:.1f}% of night losses** came from Gurugram and Hyderabad. Confirm which costs can actually be avoided.")
+        st.write("Compare pilot areas with unchanged areas each week. Track total contribution, delivery punctuality and repeat purchases.")
+        st.write("The fee experiment tested the promotion. Store closures need a separate evaluation.")
+    st.subheader("Reports and supporting evidence")
+    files=[("CFO memo · PDF","reports/cfo_memo.pdf"),("12 answers + SQL · Excel","outputs/business_questions/answer_table.xlsx"),
+           ("Experiment · MD","reports/experiment_analysis.md"),("Customer behaviour · MD","reports/customer_behaviour.md"),
+           ("Forecast · MD","reports/forecasting.md"),("AI judgment · MD","reports/ai_judgment.md")]
+    grid=st.columns(3)
+    for i,(label,rel) in enumerate(files):
+        path=ROOT/rel
+        if path.is_file():
+            grid[i%3].download_button(label,path.read_bytes(),file_name=path.name,width="stretch",key=rel,
+                mime={".pdf":"application/pdf",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".md":"text/markdown"}[path.suffix])
+        else:
+            grid[i%3].warning(f"Missing {rel}")
+
+
+# 5. One navigation control. Only the order pages use the four operational filters.
+PAGES=["Overview","Unit economics","Store drill-down","Experiment","Customer behaviour",
+       "Demand forecast","Ask the Data","CFO insights"]
+st.sidebar.markdown("## Zippto / Night Owl")
+st.sidebar.caption("DELIVERY ANALYTICS   •   2026")
+page=st.sidebar.radio("View",PAGES,key="page",label_visibility="collapsed")
+# Retain shared filters when switching away from the order pages.
+for key in ["city","band","weeks","group"]:
+    if page in PAGES[3:] and key in st.session_state:
+        st.session_state[key]=st.session_state[key]
+if page in PAGES[3:]:
+    st.sidebar.divider()
+    st.sidebar.caption("This view uses its own study population and dates. The order filters are paused.")
+    if page=="Ask the Data":
+        from src.chatbot import render_chat
+        render_chat()
+    elif page=="Experiment":
+        experiment()
+    elif page=="Customer behaviour":
+        behaviour()
+    elif page=="Demand forecast":
+        forecasting()
+    elif DATA.is_file():
+        cfo()
+    else:
+        st.error("Missing dashboard/data/launch.parquet. Run uv run python app.py --prepare.")
     st.stop()
 if not DATA.exists():
     st.error("Dashboard data missing. Run uv run python app.py --prepare locally and include dashboard/data/launch.parquet.")
     st.stop()
 d = load(DATA.stat().st_mtime_ns)
-st.sidebar.divider()
 st.sidebar.button("Reset filters", on_click=reset, width='stretch')
 city = st.sidebar.selectbox("City", ["All cities", *sorted(d.city.unique())], key="city")
 band = st.sidebar.selectbox("Hour band", ["Night","Day","Both"], key="band")
@@ -187,7 +342,7 @@ if x.empty:
     st.warning("No orders match these filters. Use Reset filters to return to all night orders.")
     st.stop()
 
-# 5. KPI cards share the exact same selection as the charts and exports.
+# 6. KPI cards share the exact same selection as the charts and exports.
 m = metrics(x)
 cards = [("Orders",f"{len(x):,}"),("GMV",f"₹{m['GMV (₹)']/100000:.2f} L" if m['GMV (₹)']>=100000 else f"₹{m['GMV (₹)']:,.0f}"),
          ("AOV",f"₹{x.gmv.mean():,.2f}"),("CM / order",f"₹{x.contribution_margin.mean():,.2f}"),
